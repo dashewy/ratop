@@ -1,43 +1,12 @@
 use crate::to_gb;
+use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use ratatui::widgets::{Block, Borders, Gauge, RenderDirection, Sparkline};
-use ratatui::{Frame, symbols};
 use std::collections::VecDeque;
 use sysinfo::{Components, System};
 use tokio::sync::watch::{self, Receiver};
 use tokio::time::sleep;
-
-pub fn render_sparkline(frame: &mut Frame, area: Rect) {
-    let data = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].repeat(area.width.into());
-    let sparkline = Sparkline::default()
-        .data(&data)
-        .max(10)
-        .direction(RenderDirection::LeftToRight)
-        .style(Color::Cyan);
-
-    frame.render_widget(sparkline, area);
-}
-
-pub fn render_sin_wave(frame: &mut Frame, area: Rect) {
-    let phase_shift = frame.count() as f64 * 0.2;
-    let data: Vec<u64> = (0..area.width)
-        .map(|v| {
-            let angle = f64::from(v) * 0.5 + phase_shift;
-            ((angle.sin() * 3.0 + 3.0) * 10.0).round() as u64
-        })
-        .collect();
-
-    let sparkline = Sparkline::default()
-        .data(&data)
-        .max(100)
-        .direction(RenderDirection::RightToLeft)
-        .style(Style::default().magenta().on_black())
-        .absent_value_style(Color::Red)
-        .absent_value_symbol(symbols::shade::FULL);
-
-    frame.render_widget(sparkline, area);
-}
 
 #[derive(Debug, Clone)]
 pub struct Sample {
