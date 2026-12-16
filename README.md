@@ -1,6 +1,6 @@
 # WIP
 
-to install run dependent dir & files
+to install the dependent dir & files
 `ratop install`
 
 more features coming soon
