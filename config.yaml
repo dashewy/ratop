@@ -1,0 +1,5 @@
+system_settings:
+  os: mac
+
+todo_settings:
+  history_len: 25
