@@ -5,6 +5,7 @@ use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Style, Stylize};
 use ratatui::text::{Line, ToLine};
 use ratatui::widgets::{Block, Borders, Paragraph};
+use ratop::chat;
 use ratop::config::Config;
 use ratop::install;
 use ratop::sys::SysData;
@@ -58,6 +59,17 @@ async fn main() -> Result<()> {
         }
     };
     let todos: Todo = serde_json::from_str(&json_file)?;
+
+    let ip_addr = config.chat_settings.ollama.ip_address;
+    let _model_list = chat::get_models(&ip_addr).await;
+
+    // testing
+    let test_model = String::from("qwen3.8:27b-q8_0");
+    let role = String::from("user");
+    let content = String::from("hello, is rust a good programming language?");
+    let chats = chat::chat(&ip_addr, test_model, role, content).await;
+    dbg!(&chats);
+    //
 
     let mut sys_data = SysData::new(50); // arbitrary value atm
     let mut todo = Todo::new(
