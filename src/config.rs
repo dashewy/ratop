@@ -34,6 +34,8 @@ pub struct ChatSettings {
 #[derive(Debug, Deserialize)]
 pub struct OllamaSettings {
     pub ip_address: String,
+    pub stream: bool,
+    pub think: bool,
 }
 
 pub enum Os {

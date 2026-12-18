@@ -1,15 +1,47 @@
+use crate::todo::nudge;
+use crossterm::event::{KeyCode, KeyEvent};
+use ratatui::Frame;
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Style};
+use ratatui::widgets::{Block, Borders, List, ListItem, ListState, Paragraph};
 use reqwest;
 use serde::{Deserialize, Serialize};
 use serde_json;
 use std::error::Error;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 pub struct TagResp {
     pub models: Vec<Model>,
+    #[serde(skip)]
+    pub model_state: ListState,
+}
+
+impl TagResp {
+    pub fn render_models(&mut self, frame: &mut Frame, area: Rect) {
+        let model_list = List::new(self.models.iter().map(|m| ListItem::new(m.model.as_str())))
+            .highlight_symbol("> ")
+            .highlight_style(Style::new().reversed())
+            .block(
+                Block::default()
+                    .title(" Models ")
+                    .borders(Borders::ALL)
+                    .border_style(Style::default().fg(Color::White)),
+            );
+
+        frame.render_stateful_widget(model_list, area, &mut self.model_state);
+    }
+
+    pub fn handle_key(&mut self, key: KeyEvent) {
+        match key.code {
+            KeyCode::Down => nudge(&mut self.model_state, self.models.len(), 1),
+            KeyCode::Up => nudge(&mut self.model_state, self.models.len(), -1),
+            _ => {}
+        }
+    }
 }
 
 // based on ollama /api/tags
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 pub struct Model {
     pub name: String,
     pub model: String,
@@ -17,7 +49,7 @@ pub struct Model {
     pub details: ModelDetails,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 pub struct ModelDetails {
     pub family: String,
     pub parameter_size: String,
@@ -41,7 +73,7 @@ pub struct Chat {
 }
 
 // this is used on send and recieve for chat
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Default, Deserialize, Serialize)]
 pub struct Message {
     // leaving this user now, need to understand how to use the others better
     // ollama enum (system, user, assistant, tool)
@@ -49,6 +81,14 @@ pub struct Message {
     pub content: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thinking: Option<String>,
+}
+
+impl Message {
+    pub fn render_message(&self, frame: &mut Frame, area: Rect) {
+        let response = Paragraph::new(self.content.as_str());
+
+        frame.render_widget(response, area);
+    }
 }
 
 #[derive(Debug, Deserialize)]
