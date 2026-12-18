@@ -5,6 +5,7 @@ use std::{error::Error, fmt, str::FromStr};
 pub struct Config {
     pub system_settings: SystemSettings,
     pub todo_settings: TodoSettings,
+    pub chat_settings: ChatSettings,
 }
 
 #[derive(Debug, Deserialize)]
@@ -23,6 +24,18 @@ impl Config {
 #[derive(Debug, Deserialize)]
 pub struct TodoSettings {
     pub history_len: usize,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ChatSettings {
+    pub ollama: OllamaSettings,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct OllamaSettings {
+    pub ip_address: String,
+    pub stream: bool,
+    pub think: bool,
 }
 
 pub enum Os {

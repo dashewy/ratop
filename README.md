@@ -6,4 +6,8 @@ to install the dependent dir & files
 more features coming soon
 
 # TODO
+- write README
 - add tests
+- pop for greater model info in chat tab
+- stream thinking and chat + deserialization issues
+- shift enter \n

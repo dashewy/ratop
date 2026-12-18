@@ -26,8 +26,8 @@ pub struct SysData {
 
 impl SysData {
     pub fn new(width: usize) -> Self {
-        let sys = System::new_all().unwrap();
-        let comp = Components::new_with_refreshed_list().unwrap();
+        let sys = System::new_all().unwrap(); // fix this unwrap
+        let comp = Components::new_with_refreshed_list().unwrap(); // fix this unwrap
         let total_ram = sys.total_memory();
         // channel needs to live for the whole time
         let (tx, rx) = watch::channel(Sample {
@@ -72,7 +72,7 @@ impl SysData {
         }
 
         if self.rx.has_changed().unwrap() {
-            let sample = self.rx.borrow_and_update().clone();
+            let sample = self.rx.borrow_and_update().clone(); // check this clone
             if self.used_ram.len() >= width {
                 self.used_ram.pop_front();
             }
