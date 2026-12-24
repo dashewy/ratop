@@ -26,8 +26,9 @@ pub struct SysData {
 
 impl SysData {
     pub fn new(width: usize) -> Self {
-        let sys = System::new_all().unwrap(); // fix this unwrap
-        let comp = Components::new_with_refreshed_list().unwrap(); // fix this unwrap
+        let sys = System::new_all().unwrap();
+        // !TODO fix this unwrap
+        let comp = Components::new_with_refreshed_list().unwrap();
         let total_ram = sys.total_memory();
         // channel needs to live for the whole time
         let (tx, rx) = watch::channel(Sample {
@@ -58,7 +59,7 @@ impl SysData {
         Self {
             rx,
             total_ram: total_ram,
-            used_ram: VecDeque::from([0]),
+            used_ram: VecDeque::with_capacity(width),
             cpu_usage: 0.0,
             cpu_temp: String::from("Component temp: n/a"),
             width: width,
@@ -70,7 +71,7 @@ impl SysData {
         while self.used_ram.len() > width {
             self.used_ram.pop_front();
         }
-
+        // !TODO fix this unwrap
         if self.rx.has_changed().unwrap() {
             let sample = self.rx.borrow_and_update().clone(); // check this clone
             if self.used_ram.len() >= width {
