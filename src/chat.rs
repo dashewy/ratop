@@ -121,9 +121,9 @@ pub async fn chat(
             content: content,
             thinking: None,
         }],
-        stream: true, // default decode errors possible
-        think: true,  // doesnt seem to be working not streaming thinking like in zed
-                      // maybe bytes_stream maybe the right tool here
+        stream: false, // default decode errors possible
+        think: false,  // doesnt seem to be working not streaming thinking like in zed
+                       // maybe bytes_stream maybe the right tool here
     };
 
     let res: ChatResp = client

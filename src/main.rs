@@ -4,8 +4,8 @@ use crossterm::event::{self, KeyCode};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Style, Stylize};
 use ratatui::text::{Line, ToLine};
-use ratop::chat::{self, TagResp};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
+use ratop::chat::{self, TagResp};
 use ratop::config::Config;
 use ratop::install;
 use ratop::sys::SysData;
@@ -183,18 +183,6 @@ async fn main() -> Result<()> {
                     );
                 }
 
-                let footer_text = Line::from(vec![
-                    " q-uit ".white().on_black(),
-                    " a-dd ".white().on_black(),
-                    " i-npro ".white().on_black(),
-                    " d-one ".white().on_black(),
-                    " r-eopen ".white().on_black(),
-                    " s-ave ".white().on_black(),
-                    " c-ut ".white().on_black(),
-                    " p-rompt ".white().on_black(),
-                    " esc ".white().on_black(),
-                ])
-                .centered();
                 let footer_text = match tab {
                     MainTabs::Todo => Line::from(vec![
                         " q-uit ".white().on_black(),
@@ -213,6 +201,13 @@ async fn main() -> Result<()> {
                     MainTabs::History => Line::from(vec![
                         " q-uit ".white().on_black(),
                         " ↑/↓ ".white().on_black(),
+                        " tab ".white().on_black(),
+                        " esc ".white().on_black(),
+                    ])
+                    .centered(),
+                    MainTabs::Chat => Line::from(vec![
+                        " q-uit ".white().on_black(),
+                        " c-hat ".white().on_black(),
                         " tab ".white().on_black(),
                         " esc ".white().on_black(),
                     ])
@@ -306,6 +301,13 @@ async fn main() -> Result<()> {
                             }
                             _ => {}
                         },
+                        MainTabs::Chat => {
+                            model_list.handle_key(key);
+                            match key.code {
+                                KeyCode::Char('c') => prompting = true,
+                                _ => {}
+                            }
+                        }
                     }
                     match key.code {
                         KeyCode::Char('q') | KeyCode::Esc => break Ok(()),
@@ -317,13 +319,6 @@ async fn main() -> Result<()> {
                             }
                         }
                         _ => {}
-                    }
-                    if tab == MainTabs::Chat {
-                        model_list.handle_key(key);
-                        match key.code {
-                            KeyCode::Char('p') => prompting = true,
-                            _ => {}
-                        }
                     }
                 }
             }
