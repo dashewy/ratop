@@ -4,7 +4,7 @@ use crossterm::event::{self, KeyCode};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Style, Stylize};
 use ratatui::text::{Line, ToLine};
-use ratatui::widgets::{Block, Borders, Paragraph};
+use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratop::config::Config;
 use ratop::install;
 use ratop::sys::SysData;
@@ -37,8 +37,8 @@ async fn main() -> Result<()> {
 
     color_eyre::install()?;
     // runs at 60 fps
-    let frame_timeout = Duration::from_secs_f64(1.0 / 60.9);
-    // grabs config for the
+    let frame_timeout = Duration::from_secs_f64(1.0 / 60.0);
+    // grabs config
     let config_path = shellexpand::tilde("~/.ratop/config.yaml");
     let config_file = match fs::read_to_string(config_path.as_ref()) {
         Ok(c) => c,
@@ -105,35 +105,61 @@ async fn main() -> Result<()> {
 
                 if editing {
                     // custom popup box to add item to task
-                    let width = 30u16.min(tabs_area.width / 2);
-                    let popup = Rect::new(
+                    let width = std::cmp::max(10u16, 30u16.min(tabs_area.width / 2));
+                    // n -3 for borders
+                    let scroll = input.visual_scroll(width.saturating_sub(3) as usize);
+
+                    let pop_up = Rect::new(
                         tabs_area.x + (tabs_area.width / 2).saturating_sub(width / 2), // centered
                         tabs_area.y,
                         width,
                         3,
                     );
+                    // keeps background on add
+                    frame.render_widget(Clear, pop_up);
+
                     frame.render_widget(
-                        Paragraph::new(input.to_line().white()).block(
-                            Block::default()
-                                .title(" add ")
-                                .borders(Borders::ALL)
-                                .border_style(Style::default().fg(Color::LightYellow)),
-                        ),
-                        popup,
+                        Paragraph::new(input.to_line().white())
+                            .scroll((0, scroll as u16))
+                            .block(
+                                Block::default()
+                                    .title(" add ")
+                                    .borders(Borders::ALL)
+                                    .style(Style::new().bg(Color::Black))
+                                    .border_style(Style::default().fg(Color::LightYellow)),
+                            ),
+                        pop_up,
                     );
+
+                    frame.set_cursor_position((
+                        pop_up.x + 1 + input.visual_cursor().saturating_sub(scroll) as u16,
+                        pop_up.y + 1,
+                    ));
                 }
 
-                let footer_text = Line::from(vec![
-                    " q-uit ".white().on_black(),
-                    " a-dd ".white().on_black(),
-                    " i-npro ".white().on_black(),
-                    " d-one ".white().on_black(),
-                    " r-eopen ".white().on_black(),
-                    " s-ave ".white().on_black(),
-                    " c-ut ".white().on_black(),
-                    " esc ".white().on_black(),
-                ])
-                .centered();
+                let footer_text = match tab {
+                    MainTabs::Todo => Line::from(vec![
+                        " q-uit ".white().on_black(),
+                        " ↑/↓ ".white().on_black(),
+                        " ←/→ ".white().on_black(),
+                        " a-dd ".white().on_black(),
+                        " i-npro ".white().on_black(),
+                        " d-one ".white().on_black(),
+                        " r-eopen ".white().on_black(),
+                        " s-ave ".white().on_black(),
+                        " c-ut ".white().on_black(),
+                        " tab ".white().on_black(),
+                        " esc ".white().on_black(),
+                    ])
+                    .centered(),
+                    MainTabs::History => Line::from(vec![
+                        " q-uit ".white().on_black(),
+                        " ↑/↓ ".white().on_black(),
+                        " tab ".white().on_black(),
+                        " esc ".white().on_black(),
+                    ])
+                    .centered(),
+                };
 
                 frame.render_widget(footer_text, footer);
             })?;
@@ -163,26 +189,37 @@ async fn main() -> Result<()> {
                         }
                     }
                 } else if let Some(key) = evt.as_key_press_event() {
-                    if tab == MainTabs::Todo {
-                        todo.handle_key(&mut focus, key);
-                        match key.code {
-                            KeyCode::Char('a') => editing = true,
-                            KeyCode::Left => {
-                                focus = match focus {
-                                    Focus::Todo => Focus::Done,
-                                    Focus::Inpro => Focus::Todo,
-                                    Focus::Done => Focus::Inpro,
+                    match tab {
+                        MainTabs::Todo => {
+                            todo.handle_key(&mut focus, key);
+                            match key.code {
+                                KeyCode::Char('a') => editing = true,
+                                KeyCode::Left => {
+                                    focus = match focus {
+                                        Focus::Todo => Focus::Done,
+                                        Focus::Inpro => Focus::Todo,
+                                        Focus::Done => Focus::Inpro,
+                                    }
                                 }
+                                KeyCode::Right => {
+                                    focus = match focus {
+                                        Focus::Todo => Focus::Inpro,
+                                        Focus::Inpro => Focus::Done,
+                                        Focus::Done => Focus::Todo,
+                                    }
+                                }
+                                _ => {}
                             }
-                            KeyCode::Right => {
-                                focus = match focus {
-                                    Focus::Todo => Focus::Inpro,
-                                    Focus::Inpro => Focus::Done,
-                                    Focus::Done => Focus::Todo,
-                                }
+                        }
+                        MainTabs::History => match key.code {
+                            KeyCode::Down => {
+                                todo.hist_scroll = todo.hist_scroll.saturating_add(1);
+                            }
+                            KeyCode::Up => {
+                                todo.hist_scroll = todo.hist_scroll.saturating_sub(1);
                             }
                             _ => {}
-                        }
+                        },
                     }
                     match key.code {
                         KeyCode::Char('q') | KeyCode::Esc => break Ok(()),
