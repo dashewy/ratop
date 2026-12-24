@@ -1,7 +1,8 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Style};
-use ratatui::widgets::{Block, Borders, List, ListItem, ListState, Tabs};
+use ratatui::text::Line;
+use ratatui::widgets::{Block, Borders, List, ListItem, ListState, Paragraph, Tabs};
 use ratatui::{Frame, symbols};
 use serde::{Deserialize, Serialize};
 use serde_json;
@@ -21,6 +22,8 @@ pub struct Todo {
     pub inpro_state: ListState,
     #[serde(skip)]
     pub done_state: ListState,
+    #[serde(skip)]
+    pub hist_scroll: u16,
 }
 
 impl Todo {
@@ -40,6 +43,7 @@ impl Todo {
             task_state: ListState::default(),
             inpro_state: ListState::default(),
             done_state: ListState::default(),
+            hist_scroll: 0,
         }
     }
 
@@ -145,8 +149,17 @@ impl Todo {
         frame.render_stateful_widget(done_list, area, &mut self.done_state);
     }
 
-    pub fn render_history(&self, frame: &mut Frame, area: Rect) {
-        let history_list = List::new(self.history.iter().map(|h| ListItem::new(h.as_str())));
+    pub fn render_history(&mut self, frame: &mut Frame, area: Rect) {
+        let height = area.height.saturating_sub(2) as usize;
+        let hist_items: Vec<Line> = self
+            .history
+            .iter()
+            .map(|h| Line::from(h.as_str()))
+            .collect();
+
+        self.hist_scroll = (self.hist_scroll).min(hist_items.len().saturating_sub(height) as u16);
+
+        let history_list = Paragraph::new(hist_items).scroll((self.hist_scroll, 0));
 
         frame.render_widget(history_list, area);
     }
