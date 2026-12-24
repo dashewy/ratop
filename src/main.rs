@@ -37,8 +37,8 @@ async fn main() -> Result<()> {
 
     color_eyre::install()?;
     // runs at 60 fps
-    let frame_timeout = Duration::from_secs_f64(1.0 / 60.9);
-    // grabs config for the
+    let frame_timeout = Duration::from_secs_f64(1.0 / 60.0);
+    // grabs config
     let config_path = shellexpand::tilde("~/.ratop/config.yaml");
     let config_file = match fs::read_to_string(config_path.as_ref()) {
         Ok(c) => c,
@@ -105,7 +105,7 @@ async fn main() -> Result<()> {
 
                 if editing {
                     // custom popup box to add item to task
-                    let width = 30u16.min(tabs_area.width / 2);
+                    let width = std::cmp::max(10u16, 30u16.min(tabs_area.width / 2));
                     // n -3 for borders
                     let scroll = input.visual_scroll(width.saturating_sub(3) as usize);
 
