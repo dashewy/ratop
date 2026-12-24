@@ -5,6 +5,7 @@ use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Style, Stylize};
 use ratatui::text::{Line, ToLine};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
+use ratop::chat::{self, TagResp};
 use ratop::config::Config;
 use ratop::install;
 use ratop::sys::SysData;
@@ -59,6 +60,21 @@ async fn main() -> Result<()> {
     };
     let todos: Todo = serde_json::from_str(&json_file)?;
 
+    let ip_addr = config.chat_settings.ollama.ip_address;
+    let mut model_list: TagResp = chat::get_models(&ip_addr).await.unwrap_or_else(|err| {
+        eprintln!("Could not load model list: {err}");
+        TagResp::default()
+    });
+    let mut def_msg = chat::Message::default();
+
+    // testing
+    // let test_model = String::from("qwen3.8:27b-q8_0");
+    // let role = String::from("user");
+    // let content = String::from("hello, is rust a good programming language?");
+    // let chats = chat::chat(&ip_addr, test_model, role, content).await;
+    // dbg!(&chats);
+    //
+
     let mut sys_data = SysData::new(50); // arbitrary value atm
     let mut todo = Todo::new(
         todos.task,
@@ -70,8 +86,10 @@ async fn main() -> Result<()> {
     let mut focus = Focus::Todo;
     let mut tab = MainTabs::Todo;
     let mut input = Input::default();
+    let mut prompt_input = Input::default();
     // stops key codes from running while adding a task
     let mut editing = false;
+    let mut prompting = false;
     ratatui::run(|terminal| {
         loop {
             terminal.draw(|frame| {
@@ -101,10 +119,18 @@ async fn main() -> Result<()> {
                 sys_data.render_cpu(frame, cpu_area);
 
                 render_tabs(frame, tabs_area, tab.to_num());
-                render_tab_content(frame, main_area, &tab, &mut todo, &focus);
+                render_tab_content(
+                    frame,
+                    main_area,
+                    &tab,
+                    &mut todo,
+                    &mut model_list,
+                    &mut def_msg,
+                    &focus,
+                );
 
                 if editing {
-                    // custom popup box to add item to task
+                    // popup box to add item to task
                     let width = std::cmp::max(10u16, 30u16.min(tabs_area.width / 2));
                     // n -3 for borders
                     let scroll = input.visual_scroll(width.saturating_sub(3) as usize);
@@ -137,6 +163,26 @@ async fn main() -> Result<()> {
                     ));
                 }
 
+                if prompting {
+                    // popup box to add item to task
+                    let width = 60u16.max(tabs_area.width / 2);
+                    let popup = Rect::new(
+                        tabs_area.x + (tabs_area.width / 2).saturating_sub(width / 2), // centered
+                        tabs_area.y,
+                        width,
+                        8,
+                    );
+                    frame.render_widget(
+                        Paragraph::new(prompt_input.to_line().white()).block(
+                            Block::default()
+                                .title(" prompt ")
+                                .borders(Borders::ALL)
+                                .border_style(Style::default().fg(Color::LightYellow)),
+                        ),
+                        popup,
+                    );
+                }
+
                 let footer_text = match tab {
                     MainTabs::Todo => Line::from(vec![
                         " q-uit ".white().on_black(),
@@ -159,6 +205,13 @@ async fn main() -> Result<()> {
                         " esc ".white().on_black(),
                     ])
                     .centered(),
+                    MainTabs::Chat => Line::from(vec![
+                        " q-uit ".white().on_black(),
+                        " c-hat ".white().on_black(),
+                        " tab ".white().on_black(),
+                        " esc ".white().on_black(),
+                    ])
+                    .centered(),
                 };
 
                 frame.render_widget(footer_text, footer);
@@ -167,25 +220,53 @@ async fn main() -> Result<()> {
             // close ratop & run todo functions
             if event::poll(frame_timeout)? {
                 let evt = event::read()?;
-                if editing {
-                    input.handle_event(&evt);
-                    if let event::Event::Key(key) = &evt {
-                        match key.code {
-                            KeyCode::Enter => {
-                                let task = input.value().to_string();
-                                if !task.trim().is_empty() {
-                                    todo.add_task(task);
-                                    let _ = todo.persist();
+                if editing | prompting {
+                    if editing {
+                        input.handle_event(&evt);
+                        if let event::Event::Key(key) = &evt {
+                            match key.code {
+                                KeyCode::Enter => {
+                                    let task = input.value().to_string();
+                                    if !task.trim().is_empty() {
+                                        todo.add_task(task);
+                                        let _ = todo.persist();
+                                    }
+                                    // clears input
+                                    input.reset();
+                                    editing = false
                                 }
-                                // clears input
-                                input.reset();
-                                editing = false
+                                KeyCode::Esc => {
+                                    input.reset();
+                                    editing = false;
+                                }
+                                _ => {}
                             }
-                            KeyCode::Esc => {
-                                input.reset();
-                                editing = false;
+                        }
+                    }
+                    if prompting {
+                        prompt_input.handle_event(&evt);
+                        if let event::Event::Key(key) = &evt {
+                            match key.code {
+                                KeyCode::Enter => {
+                                    let content = input.value().to_string();
+                                    if !content.trim().is_empty() {
+                                        let test_model = String::from("qwen3.8:27b-q8_0");
+                                        // let model = ;
+                                        let role = String::from("user");
+                                        //
+                                        //                                         let chats =
+                                        //                                             chat::chat(&ip_addr, test_model, role, content).await;
+                                    }
+                                    // clears input
+                                    prompt_input.reset();
+                                    prompting = false
+                                }
+                                KeyCode::Esc => {
+                                    prompt_input.reset();
+                                    prompting = false;
+                                }
+                                _ => {}
                             }
-                            _ => {}
                         }
                     }
                 } else if let Some(key) = evt.as_key_press_event() {
@@ -220,13 +301,21 @@ async fn main() -> Result<()> {
                             }
                             _ => {}
                         },
+                        MainTabs::Chat => {
+                            model_list.handle_key(key);
+                            match key.code {
+                                KeyCode::Char('c') => prompting = true,
+                                _ => {}
+                            }
+                        }
                     }
                     match key.code {
                         KeyCode::Char('q') | KeyCode::Esc => break Ok(()),
                         KeyCode::Tab => {
                             tab = match tab {
                                 MainTabs::Todo => MainTabs::History,
-                                MainTabs::History => MainTabs::Todo,
+                                MainTabs::History => MainTabs::Chat,
+                                MainTabs::Chat => MainTabs::Todo,
                             }
                         }
                         _ => {}

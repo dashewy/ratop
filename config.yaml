@@ -3,3 +3,12 @@ system_settings:
 
 todo_settings:
   history_len: 25
+
+chat_settings:
+  chat: true
+  ollama:
+    # api url resolved from this as http://ip_address/end/point
+    ip_address: 192.168.x.x
+    # may cause deserialization errors when true
+    stream: false
+    think: true

@@ -73,7 +73,7 @@ impl SysData {
         }
         // !TODO fix this unwrap
         if self.rx.has_changed().unwrap() {
-            let sample = self.rx.borrow_and_update().clone();
+            let sample = self.rx.borrow_and_update().clone(); // check this clone
             if self.used_ram.len() >= width {
                 self.used_ram.pop_front();
             }

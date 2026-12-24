@@ -1,3 +1,4 @@
+use crate::chat::{Message, TagResp};
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Style};
@@ -249,7 +250,7 @@ pub enum Focus {
     Done,
 }
 
-fn nudge(state: &mut ListState, len: usize, delta: i32) {
+pub fn nudge(state: &mut ListState, len: usize, delta: i32) {
     if len == 0 {
         return;
     }
@@ -260,7 +261,7 @@ fn nudge(state: &mut ListState, len: usize, delta: i32) {
 }
 
 pub fn render_tabs(frame: &mut Frame, area: Rect, selected_tab: usize) {
-    let tabs = Tabs::new(vec!["todo", "history"])
+    let tabs = Tabs::new(vec!["todo", "history", "chat"])
         .style(Color::White)
         .highlight_style(Style::default().magenta().on_black().bold())
         .select(selected_tab)
@@ -274,6 +275,8 @@ pub fn render_tab_content(
     area: Rect,
     selected_tab: &MainTabs,
     todo: &mut Todo,
+    tagresp: &mut TagResp,
+    msg: &mut Message,
     focus: &Focus,
 ) {
     let main_block = Block::default()
@@ -304,6 +307,14 @@ pub fn render_tab_content(
 
             todo.render_history(frame, hist);
         }
+        MainTabs::Chat => {
+            let [models, response] = main_block.inner(area).layout(
+                &Layout::horizontal([Constraint::Percentage(25), Constraint::Fill(75)]).spacing(1),
+            );
+
+            tagresp.render_models(frame, models);
+            msg.render_message(frame, response);
+        }
     };
 
     frame.render_widget(main_block, area);
@@ -313,6 +324,7 @@ pub fn render_tab_content(
 pub enum MainTabs {
     Todo,
     History,
+    Chat,
 }
 
 impl MainTabs {
@@ -320,6 +332,7 @@ impl MainTabs {
         match self {
             MainTabs::Todo => 0,
             MainTabs::History => 1,
+            MainTabs::Chat => 2,
         }
     }
 }
